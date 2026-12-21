@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ei8.Cortex.Un8y.Port.Adapter.UI.Views</RootNamespace>
     <LangVersion>preview</LangVersion>
-    <AssemblyVersion>0.7.0</AssemblyVersion>
+    <AssemblyVersion>0.1.0</AssemblyVersion>
     <FileVersion>$(AssemblyVersion)</FileVersion>
     <Version>$(AssemblyVersion)</Version>
   </PropertyGroup>
