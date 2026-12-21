@@ -1,0 +1,8 @@
+**/bin
+**/obj
+**/*.lock.json
+**/.vs
+/src/packages
+**/publish
+**/*.nupkg
+**/lib

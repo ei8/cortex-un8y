@@ -1,0 +1,456 @@
+﻿using ei8.Cortex.Coding;
+using ei8.Cortex.Coding.d23;
+using ei8.Cortex.Coding.Mirrors;
+using ei8.Cortex.Coding.Model.Reflection;
+using ei8.Cortex.Coding.Spiker;
+using NLog;
+using System.Collections.Concurrent;
+using System.Collections.Specialized;
+using System.Diagnostics.CodeAnalysis;
+
+namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
+{
+    public class Worm : SpikableBase, IMovable, IRectangularComposite, IElliptical, IPerishable, IRegenerative, INamed, INetworkLoadable
+    {
+        private static readonly Logger logger = LogManager.GetCurrentClassLogger();
+
+        public enum RotationDirection
+        {
+            Clockwise,
+            CounterClockwise
+        }
+
+        public enum RotationDegrees
+        {
+            Small = 23,
+            Medium = 45,
+            Large = 60,
+            ExtraLarge = 70
+        }
+
+        public enum SectorValues
+        {
+            Sector1,
+            Sector2,
+            Sector3,
+            Sector4,
+            Sector5,
+            Sector6,
+            Sector7,
+            Sector8
+        }
+
+        private int invokeFailureCount;
+        private int rotationCount;
+        private int collisionCount;
+        private readonly ConcurrentDictionary<DateTime, FireInfo> fireHistory;
+        private Neuron? rotationNeuron;
+        private IDictionary<Guid, RotationDirection>? directionValueDictionary;
+        private IDictionary<Guid, RotationDegrees>? degreesValueDictionary;
+        private IDictionary<SectorValues, Guid>? sectorsValueDictionary;
+        private IDictionary<string, Guid>? targetsValueDictionary;
+        private readonly IList<IComponent> components;
+
+        public Worm(ISpikeService spikeService) : base(spikeService)
+        {
+            this.invokeFailureCount = 0;
+            this.rotationCount = 0;
+            this.collisionCount = 0;
+            this.Direction = 0;
+            this.Location = new Point(0, 0);
+            this.RefractoryPeriod = Constants.Worm.InitialRefractoryPeriod;
+            this.RelatedSpikesPeriod = Constants.Worm.InitialRelatedSpikesPeriod;
+            this.components = [];
+
+            var nose = new Nose()
+            {
+                Location = new Point(0, 0),
+                Size = new Size(1, 1),
+                Parent = this
+            };
+            var sectors = Worm.InitializeSectors(nose);
+            foreach (var s in sectors)
+                nose.Add(s);
+
+            this.Add(nose);
+
+            this.fireHistory = new ConcurrentDictionary<DateTime, FireInfo>();
+
+            this.rotationNeuron = null;
+            this.directionValueDictionary = null;
+            this.degreesValueDictionary = null;
+            this.sectorsValueDictionary = null;
+            this.targetsValueDictionary = null;
+
+            this.SubscribeReporting(
+                this.spikeService,
+                Worm.logger,
+                (s, e) => this.OnTriggered(e),
+                (s, e) => this.OnFired(e),
+                null,
+                (e) =>
+                    {
+                        if (
+                            this.rotationNeuron != null &&
+                            this.directionValueDictionary != null &&
+                            this.degreesValueDictionary != null &&
+                            this.TryParseMotorNeurons(
+                                this.fireHistory,
+                                e.FireInfo,
+                                [
+                                    new ResponseParser(
+                                        new Predicate<FireInfo>(
+                                            fi =>
+                                                this.directionValueDictionary.ContainsKey(fi.Target.Id) ||
+                                                this.degreesValueDictionary.ContainsKey(fi.Target.Id)
+                                        ),
+                                        this.rotationNeuron.Id,
+                                        [
+                                            // and any parameter1 was fired
+                                            new ParameterConverter(
+                                                (fi, [NotNullWhen(true)] out or) =>
+                                                    fi.TryGetFiredParameter(this.directionValueDictionary, out or)
+                                            ),
+                                            // and any parameter2 was fired
+                                            new ParameterConverter(
+                                                (fi, [NotNullWhen(true)] out or2) =>
+                                                    fi.TryGetFiredParameter(this.degreesValueDictionary, out or2)
+                                            )
+                                        ]
+                                    )
+                                ],
+                                out IEnumerable<ParseMotorResult>? parseResult
+                            )
+                        )
+                        {
+                            Worm.logger.Debug(
+                                new LogMessageGenerator(() =>
+                                    $"{this.GetFullName()} - Related Fires (microseconds): {string.Join(
+                                        ", ",
+                                        parseResult.Select(rf =>
+                                            rf.Neuron.ToReadableString() +
+                                            " (" +
+                                                e.FireInfo.Timestamp.Subtract(rf.FireInfo.Timestamp).TotalMicroseconds +
+                                            ")"
+                                            )
+                                    )}"
+                                )
+                            );
+                            var parseValues = parseResult.Select(pr => pr.Value);
+                            this.Rotate(parseValues.OfType<RotationDirection>().Single(), parseValues.OfType<RotationDegrees>().Single());
+                        }
+                        else
+                            Worm.logger.Trace(new LogMessageGenerator(() => $"Invoke failed: {this.invokeFailureCount++}"));
+                    }
+            );
+        }
+
+        private static IEnumerable<Sector> InitializeSectors(Nose nose)
+        {
+            var sects = new List<Sector>();
+
+            for (int i = 0; i < Constants.Worm.SectorRenderCount; i++)
+                sects.Add(
+                    new Sector()
+                    {
+                        StartAngle = (i * Constants.Worm.SectorSweepAngle) + 1,
+                        SweepAngle = Constants.Worm.SectorSweepAngle,
+                        Parent = nose,
+                        Name = ExtensionMethods.CreateUnusedName(
+                            (i) => $"{typeof(Sector).Name}{i}",
+                            (s) => sects.Any(fd => fd.Name == s)
+                        )
+                    }
+                );
+
+            return sects;
+        }
+
+        public Point Location { get; set; }
+        public Size Size
+        {
+            get;
+            set
+            {
+                if (field != value)
+                {
+                    field = value;
+                    this.Components.OfType<Nose>().Single().Size = new Size(value.Width, value.Width);
+                }
+            }
+        }
+        public float Direction { get; set; }
+        public int Speed { get; set; }
+        public int Score { get; set; }
+        public int Life 
+        { 
+            get;
+            set
+            {
+                if (field != value)
+                {
+                    field = value;
+                    this.OnPropertyChanged();
+                }
+            }
+        }
+
+        public IEnumerable<IComponent> Components => this.components;
+
+        public IDictionary<DateTime, FireInfo> FireHistory => this.fireHistory;
+
+        private float ProcessingRatio => ((float)this.rotationCount / (float)this.collisionCount) * 100f;
+
+        public required IComposite? Parent { get; set; }
+
+        public required string Name 
+        {
+            get;
+            set
+            {
+                if (field != value)
+                {
+                    field = value;
+                    this.OnPropertyChanged();
+                }
+            }
+        }
+
+        public void Rotate(RotationDirection direction, RotationDegrees degrees)
+        {
+            Worm.logger.Info(
+                new LogMessageGenerator(
+                    () => 
+                    $"{this.GetFullName()} - Invoking {nameof(Worm.Rotate)}({direction}, {degrees}). [Total: {++this.rotationCount}; " +
+                    $"Processing ratio: { System.Math.Round(this.ProcessingRatio)}%]"
+                )
+            );
+
+            this.Direction += ((int)degrees) * (direction == RotationDirection.Clockwise ? 1 : -1);
+        }
+
+        public event EventHandler<MovingEventArgs>? Moving;
+        public event EventHandler<CollidedEventArgs>? Collided;
+        public event NotifyCollectionChangedEventHandler? NotifyCollectionChanged;
+
+        public void Grow()
+        {
+            this.Score++;
+            this.Life += Constants.Worm.InitialLife;
+            if (this.Size.Width < Constants.Worm.MaxWidth)
+            {
+                int newWidth = this.Size.Width + 2;
+                this.Size = Worm.GetSizeByWidth(newWidth);
+                this.Speed = Worm.GetSpeedByWidth(newWidth);
+            }
+        }
+
+        public static Size GetSizeByWidth(int width)
+        {
+            return new Size(
+                width,
+                (int)
+                (
+                    Constants.Worm.MinLength +
+                    (
+                        (
+                            Constants.Worm.MaxLength -
+                            Constants.Worm.MinLength
+                        ) *
+                        Worm.GetGrowthPercentageByWidth(width)
+                    )
+                )
+            );
+        }
+
+        public static int GetSpeedByWidth(int width)
+        {
+            return (int)
+            (
+                Constants.Worm.MinSpeed +
+                (
+                    Constants.Worm.MaxSpeed -
+                    Constants.Worm.MinSpeed -
+                    (
+                        (
+                            Constants.Worm.MaxSpeed -
+                            Constants.Worm.MinSpeed
+                        ) *
+                        Worm.GetGrowthPercentageByWidth(width)
+                    )
+                )
+            );
+        }
+
+        private static float GetGrowthPercentageByWidth(int width) =>
+            ((float)(width - Constants.Worm.MinWidth)) / (Constants.Worm.MaxWidth - Constants.Worm.MinWidth);
+
+        public void Collide(CollisionInfo info)
+        {
+            if (info.Receiver is not Food)
+                Worm.logger.Info(new LogMessageGenerator(() => $"{info.Cause.GetFullName()} collided with {info.Receiver.GetFullName()}, rotation-required. [Total: {++this.collisionCount}]"));
+
+            if (
+                this.network != null &&
+                this.sectorsValueDictionary != null &&
+                this.targetsValueDictionary != null &&
+                this.TryParseSensoryNeurons(
+                    [
+                        new StimulusParser(
+                            StimulusType.Internal,
+                            (o) => o is ISector,
+                            (o) => {
+                                var sector = (ISector) o;
+                                return this.network.ValidateGet(this.sectorsValueDictionary[Enum.Parse<SectorValues>(sector.Name)]);
+                            }
+                        ),
+                        new StimulusParser(
+                            StimulusType.External,
+                            (o) => o is not Food,
+                            (o) => this.network.ValidateGet(this.targetsValueDictionary[o.GetType().ToKeyString()])
+                        )
+                    ],
+                    out IEnumerable<ParseSensorResult>? result,
+                    // Collision cause is internal eg. Nose Sector
+                    new StimulusInfo(StimulusType.Internal, info.Cause),
+                    // Collision receiver is external eg. Dish, Food
+                    new StimulusInfo(StimulusType.External, info.Receiver)
+                )
+            )
+            {
+                Worm.logger.Debug(
+                    new LogMessageGenerator(
+                        () => $"{this.GetFullName()} - {info.Receiver.GetFullName()} stimulating {info.Cause.GetFullName()}."
+                    )
+                );
+                this.spikeService.Spike
+                (
+                    result.Select(r => r.Value), 
+                    this.network, 
+                    this.RefractoryPeriod
+                );
+            }
+
+            this.Collided?.Invoke(this, new CollidedEventArgs(info));
+        }
+
+        public void OnMoving(MovingEventArgs e) => this.Moving?.Invoke(this, e);
+
+        public void Inherit(IRegenerative original)
+        {
+            var originalWorm = (Worm) original;
+            
+            ArgumentNullException.ThrowIfNull(originalWorm.Network);
+            ArgumentNullException.ThrowIfNull(this.network);
+
+            this.network.AddReplaceItems(originalWorm.Network);
+            this.Parent = originalWorm.Parent;
+            this.Name = originalWorm.Name;
+            Worm.UpdateCaches(
+                this,
+                originalWorm.rotationNeuron,
+                originalWorm.directionValueDictionary,
+                originalWorm.degreesValueDictionary,
+                originalWorm.sectorsValueDictionary,
+                originalWorm.targetsValueDictionary
+            );
+        }
+
+        public void Initialize(string name, IComposite parent)
+        {
+            parent.ValidateRectangularComposite(out var rc);
+
+            var r = new Random();
+            var wormWidth = Constants.Worm.MinWidth;
+            var center = rc.Size / 2;
+            this.Life = Constants.Worm.InitialLife;
+            this.Direction = r.Next(Constants.CircleDegreesCount);
+            this.Location = new Point(center.Width, center.Height);
+            this.Size = Worm.GetSizeByWidth(wormWidth);
+            this.Speed = Worm.GetSpeedByWidth(wormWidth);
+            this.Name = name;
+            this.Parent = parent;
+        }
+
+        public override void Initialize([NotNull] IEnumerable<MirrorConfig>? mirrorConfigs)
+        {
+            base.Initialize(mirrorConfigs);
+
+            var directionValueDictionary = Enum.GetValues<RotationDirection>().ConvertToNeuronValueMap(mirrorConfigs, this.network).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            var degreesValueDictionary = Enum.GetValues<RotationDegrees>().ConvertToNeuronValueMap(mirrorConfigs, this.network).ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
+            var sectorsValueDictionary = Enum.GetValues<SectorValues>().ConvertToNeuronValueMap(mirrorConfigs, this.network).ToDictionary(kvp => kvp.Value, kvp => kvp.Key);
+
+            if (
+                mirrorConfigs.TryGetMirrorNeuron(
+                    typeof(Worm).ToMethodKeyString(
+                        nameof(Worm.Rotate),
+                        typeof(RotationDirection),
+                        typeof(RotationDegrees)
+                    ),
+                    this.network,
+                    out Neuron? rotationNeuron
+                ) &&
+                mirrorConfigs.TryGetMirrorNeuron(
+                    typeof(Dish).ToKeyString(),
+                    this.network,
+                    out Neuron? dishNeuron
+                ) &&
+                mirrorConfigs.TryGetMirrorNeuron(
+                    typeof(Odor).ToKeyString(),
+                    this.network,
+                    out Neuron? odorNeuron
+                )
+            )
+            {
+                var targetsValueDictionary = new Dictionary<string, Guid>{
+                    { typeof(Dish).ToKeyString(), dishNeuron.Id },
+                    { typeof(Odor).ToKeyString(), odorNeuron.Id },
+                };
+
+                Worm.UpdateCaches(
+                    this,
+                    rotationNeuron,
+                    directionValueDictionary,
+                    degreesValueDictionary,
+                    sectorsValueDictionary,
+                    targetsValueDictionary
+                );
+            }
+        }
+
+        private static void UpdateCaches(
+            Worm worm,
+            Neuron? rotationNeuron,
+            IDictionary<Guid, RotationDirection>? directionValueDictionary,
+            IDictionary<Guid, RotationDegrees>? degreesValueDictionary,
+            IDictionary<SectorValues, Guid>? sectorsValueDictionary,
+            IDictionary<string, Guid>? targetsValueDictionary
+        )
+        {
+            worm.rotationNeuron = rotationNeuron;
+            worm.directionValueDictionary = directionValueDictionary;
+            worm.degreesValueDictionary = degreesValueDictionary;
+            worm.sectorsValueDictionary = sectorsValueDictionary;
+            worm.targetsValueDictionary = targetsValueDictionary;
+        }
+
+        public void Add(IComponent component)
+        {
+            this.components.Add(component);
+
+            this.NotifyCollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Add, component));
+        }
+
+        public void Remove(IComponent component)
+        {
+            this.components.Remove(component);
+
+            this.NotifyCollectionChanged?.Invoke(this, new(NotifyCollectionChangedAction.Remove, component));
+        }
+
+        public void Load(ReadOnlyNetwork network)
+        {
+            this.network.AddReplaceItems(network);
+        }
+    }
+}
