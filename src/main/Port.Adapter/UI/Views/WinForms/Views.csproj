@@ -8,17 +8,17 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>ei8.Cortex.Un8y.Port.Adapter.UI.Views</RootNamespace>
     <LangVersion>preview</LangVersion>
-    <AssemblyVersion>0.1.0</AssemblyVersion>
+    <AssemblyVersion>0.2.0</AssemblyVersion>
     <FileVersion>$(AssemblyVersion)</FileVersion>
     <Version>$(AssemblyVersion)</Version>
+    <AssemblyName>Un8y</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="DockPanelSuite" Version="3.1.1" />
     <PackageReference Include="DockPanelSuite.ThemeVS2015" Version="3.1.1" />
     <PackageReference Include="ei8.Cortex.Coding" Version="0.3.9" />
-    <PackageReference Include="ei8.Cortex.Coding.d23" Version="0.2.4" />
-    <PackageReference Include="ei8.Cortex.Coding.Spiker" Version="0.2.0" />
+    <PackageReference Include="ei8.Cortex.Coding.d23" Version="0.2.5" />
     <PackageReference Include="ei8.Cortex.Diary.Nucleus.Client" Version="0.2.9" />
     <PackageReference Include="ei8.Cortex.Library.Client" Version="0.4.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.7" />

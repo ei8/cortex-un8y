@@ -150,22 +150,23 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
             }
         }
 
-        private static void UpdateNode(GViewer gViewer, IEnumerable<Guid> presynapticIds, Guid targetId, NeuronStatusValue newStatus)
+        private static void UpdateNode(GViewer gViewer, IEnumerable<Guid?> presynapticIds, Guid targetId, NeuronStatusValue newStatus)
         {
             var targetNode = gViewer.Graph.FindNode(targetId.ToString());
 
             if (targetNode != null)
             {
                 var invalidateRectangles = Enumerable.Empty<Rectangle>();
+                var isInputNeuron = presynapticIds.Count() == 1 && presynapticIds.Single() == null;
                 switch (newStatus)
                 {
                     case NeuronStatusValue.Triggered:
                         invalidateRectangles = frmGraph.UpdateNodeCore(
                             presynapticIds.Select(s => gViewer.Graph.FindNode(s.ToString())),
                             targetNode,
-                            Color.Red,
+                            Color.Goldenrod,
                             Color.Black,
-                            Color.Red,
+                            Color.Goldenrod,
                             Color.Black,
                             frmGraph.TriggeredWidth
                         );
@@ -174,21 +175,24 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
                         invalidateRectangles = frmGraph.UpdateNodeCore(
                             presynapticIds.Select(s => gViewer.Graph.FindNode(s.ToString())),
                             targetNode,
-                            Color.DarkRed,
+                            Color.DarkGoldenrod,
                             Color.Black,
-                            Color.DarkRed,
+                            Color.DarkGoldenrod,
                             Color.Black,
                             frmGraph.TriggeredWidth,
                             true
                         );
                         break;
                     case NeuronStatusValue.Fired:
+                        
                         invalidateRectangles = frmGraph.UpdateNodeCore(
                             presynapticIds.Select(s => gViewer.Graph.FindNode(s.ToString())),
                             targetNode,
-                            !targetNode.OutEdges.Any() ?
+                            isInputNeuron ? 
                                 Color.Lime :
-                                Color.DodgerBlue,
+                                !targetNode.OutEdges.Any() ?
+                                    Color.Red :
+                                    Color.DodgerBlue,
                             Color.Black,
                             Color.DodgerBlue,
                             Color.Black,
@@ -199,9 +203,11 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
                         invalidateRectangles = frmGraph.UpdateNodeCore(
                             presynapticIds.Select(s => gViewer.Graph.FindNode(s.ToString())),
                             targetNode,
-                            !targetNode.OutEdges.Any() ?
+                            isInputNeuron ?
                                 Color.ForestGreen :
-                                Color.DarkSlateBlue,
+                                !targetNode.OutEdges.Any() ?
+                                    Color.DarkRed :
+                                    Color.DarkSlateBlue,
                             Color.Black,
                             Color.DarkSlateBlue,
                             Color.Black,

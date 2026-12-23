@@ -82,7 +82,7 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
                                 this.Stop();
 
                                 var s = Addition.WorkingMemoryInfo.GetResultNeurons(p.WorkingMemory);
-                                this.UpdateResults(int.Parse(string.Join(string.Empty, s.Reverse().Select(s => s.Tag.Last())), System.Globalization.NumberStyles.BinaryNumber));
+                                this.UpdateResults(Int64.Parse(string.Join(string.Empty, s.Reverse().Select(s => s.Tag.Last())), System.Globalization.NumberStyles.BinaryNumber));
                             }
                         );
                     break;
@@ -98,7 +98,7 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
                                 this.Stop();
 
                                 var s = Subtraction.WorkingMemoryInfo.GetResultNeurons(p.WorkingMemory);
-                                this.UpdateResults(int.Parse(string.Join(string.Empty, s.Reverse().Select(s => s.Tag.Last())), System.Globalization.NumberStyles.BinaryNumber));
+                                this.UpdateResults(Int64.Parse(string.Join(string.Empty, s.Reverse().Select(s => s.Tag.Last())), System.Globalization.NumberStyles.BinaryNumber));
                             }
                         );
                     break;
@@ -115,7 +115,7 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
 
                                 var p = dm.WorkingMemory.Product.Value.Items.Select(c => c.Neuron);
 
-                                this.UpdateResults(int.Parse(string.Join(string.Empty, p.Reverse().Select(s => s.Tag.Last())), System.Globalization.NumberStyles.BinaryNumber));
+                                this.UpdateResults(Int64.Parse(string.Join(string.Empty, p.Reverse().Select(s => s.Tag.Last())), System.Globalization.NumberStyles.BinaryNumber));
                             }
                         );
                     break;
@@ -137,8 +137,8 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
 
                                 this.UpdateResults
                                 (
-                                    int.Parse(string.Join(string.Empty, quotient), System.Globalization.NumberStyles.BinaryNumber),
-                                    int.Parse(string.Join(string.Empty, remainder), System.Globalization.NumberStyles.BinaryNumber)
+                                    Int64.Parse(string.Join(string.Empty, quotient), System.Globalization.NumberStyles.BinaryNumber),
+                                    Int64.Parse(string.Join(string.Empty, remainder), System.Globalization.NumberStyles.BinaryNumber)
                                 );
                             }
                         );
@@ -154,8 +154,8 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
 
         private void UpdateResults
         (
-            int? result1,
-            int? result2 = null
+            Int64? result1,
+            Int64? result2 = null
         )
         {
             this.Result = result1;
@@ -258,7 +258,7 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
 
         public required IComposite? Parent { get; set; }
 
-        public int? Result
+        public Int64? Result
         {
             get;
             set
@@ -271,7 +271,7 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
             }
         }
 
-        public int? Result2
+        public Int64? Result2
         {
             get;
             set

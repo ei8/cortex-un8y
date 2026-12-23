@@ -75,7 +75,7 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
             if (this.IsPlaying)
                 this.OnActivityLogged(
                     new ActivityLoggedEventArgs(
-                        e.ReflexArc.Any() ? [e.ReflexArc.Last().Target.Id] : Enumerable.Empty<Guid>(),
+                        e.ReflexArc.Any() ? [e.ReflexArc.Last().Target.Id] : [],
                         e.Target.Id,
                         NeuronStatusValue.Triggered
                     )
@@ -96,16 +96,16 @@ namespace ei8.Cortex.Un8y.Port.Adapter.UI.Views
                                 (this.settings.ResetPeriod + this.settings.SustainPeriod) / 1000
                             )
                         )
-                            this.OnActivityLogged(new ActivityLoggedEventArgs(Enumerable.Empty<Guid>(), spike.Key, NeuronStatusValue.NotSet));
+                            this.OnActivityLogged(new ActivityLoggedEventArgs([], spike.Key, NeuronStatusValue.NotSet));
                     }
                     else if (DateTime.Now.Subtract(spike.Value.Timestamp).TotalSeconds > (this.settings.ResetPeriod / 1000))
                     {
                         if (spike.Value.Status == NeuronStatusValue.Triggered && this.settings.SustainTriggered)
-                            this.OnActivityLogged(new ActivityLoggedEventArgs(Enumerable.Empty<Guid>(), spike.Key, NeuronStatusValue.TriggeredPreviously));
+                            this.OnActivityLogged(new ActivityLoggedEventArgs([], spike.Key, NeuronStatusValue.TriggeredPreviously));
                         else if (spike.Value.Status == NeuronStatusValue.Fired && this.settings.SustainFired)
-                            this.OnActivityLogged(new ActivityLoggedEventArgs(Enumerable.Empty<Guid>(), spike.Key, NeuronStatusValue.FiredPreviously));
+                            this.OnActivityLogged(new ActivityLoggedEventArgs([], spike.Key, NeuronStatusValue.FiredPreviously));
                         else
-                            this.OnActivityLogged(new ActivityLoggedEventArgs(Enumerable.Empty<Guid>(), spike.Key, NeuronStatusValue.NotSet));
+                            this.OnActivityLogged(new ActivityLoggedEventArgs([], spike.Key, NeuronStatusValue.NotSet));
                     }
                 }
             }
