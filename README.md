@@ -7,6 +7,8 @@
 ![Platform](https://img.shields.io/badge/platform-Windows-0078D6)
 [![License AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
 
+[![Developed By Humans, Not by AI](Developed-By-Humans-Not-By-AI-Badge-white.png)](https://notbyai.fyi/hi/un8y/)
+
 Un8y is a Windows desktop application for working with spiking neural networks. You add a component to a project, open the network behind it, run it, and watch individual neurons trigger and fire in real time.
 
 It comes with two kinds of sample apps.
